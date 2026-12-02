@@ -10,6 +10,31 @@ It works like a small creative agency. Claude reads the PRD, asks only the quest
 
 ---
 
+## Example: SilicoSchool
+
+A homepage built with this skill from the PRD for SilicoSchool, a school management platform with two AI products. The skill turned the product into a miniature Indian school campus. Each part of the platform is a place the camera flies to: the administration block and main gate, a message tower sending updates to parents' homes, an exam hall where TeacherPilot AI prepares papers, and a crossroads outside the back gate for Career Mentor AI. The PRD required plain HTML/CSS/JS with no framework, so the skill built it with vanilla three.js instead of its default React stack.
+
+![Campus overview: the whole school as one miniature world, with the info panel and station chips](docs/screenshots/01-campus-overview.webp)
+
+| | |
+|---|---|
+| ![Administration station with the "Gate pass" hotspot open](docs/screenshots/02-administration-hotspot.webp) | ![Communication station: envelopes arc from the message tower to parents' homes](docs/screenshots/03-communication.webp) |
+| **Administration:** the "Gate pass" hotspot open over the guard booth and boom barrier | **Communication:** envelopes fly from the message tower to parents' homes |
+| ![TeacherPilot AI station: roofless exam hall with papers on every desk](docs/screenshots/04-teacherpilot-ai.webp) | ![Career Mentor AI station: signpost crossroads leading to three colleges](docs/screenshots/05-career-mentor-ai.webp) |
+| **TeacherPilot AI:** the exam hall with its roof cut away, papers flying to the desks | **Career Mentor AI:** a lit path runs from the student to each possible future |
+
+**Mobile (390 px):** each station gets its own portrait framing, with the panel as a bottom sheet and the chips above it.
+
+![Four mobile screenshots: campus, Administration, TeacherPilot AI and Career Mentor AI](docs/screenshots/06-mobile.webp)
+
+**Normal sections below the world:** stills captured from the scene during QA reappear on the feature cards, and "Show on campus" flies back to that station.
+
+![Four feature cards, each with a still of its station](docs/screenshots/07-sections.webp)
+
+At the final QA pass the site had zero console errors and zero failed requests at desktop, tablet and mobile sizes. It used 93–143 draw calls on desktop and 38–68 on mobile. The 3D (about 217 KB gzipped) loads after the page's text has appeared. All buildings, vehicles, people and trees are procedural geometry; no 3D models were used.
+
+---
+
 ## Installation
 
 Copy (or clone) this folder into one of Claude Code's skill directories:
