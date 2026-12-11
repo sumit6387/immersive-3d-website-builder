@@ -4,6 +4,8 @@ A [Claude Code](https://claude.com/claude-code) skill that turns a website PRD i
 
 It works like a small creative agency. Claude reads the PRD, asks only the questions that matter, proposes a creative direction and storyboard for your approval, builds one station at final quality for review, then builds the rest and checks it with screenshots at desktop, tablet and mobile sizes.
 
+**Live demo:** [stadium-x-3d-website.vercel.app](https://stadium-x-3d-website.vercel.app/), a site built with this skill ([source code](https://github.com/sumit6387/stadium-x-3d-website)).
+
 **Good for:** product, SaaS, logistics, real estate and company sites that should feel 3D, immersive or animated. It can also convert an existing site or codebase into a 3D experience, or design from a reference video, screenshots or URL.
 
 **Not for:** 3D games, standalone product configurators, or rendering videos.
