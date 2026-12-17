@@ -31,6 +31,78 @@ const browser = await chromium.launch({
 })
 const report = { url, date: new Date().toISOString(), headed: flags.has('--headed'), viewports: {} }
 
+// World position of every mesh/points/instance, via window.__scene (no three import needed in the page).
+const snapshotScene = page => page.evaluate(() => {
+  const scene = window.__scene; if (!scene) return null
+  scene.updateMatrixWorld(true)
+  const pts = [], label = o => o.name || `${o.type}:${o.uuid.slice(0, 8)}`
+  scene.traverse(o => {
+    if (!o.isMesh && !o.isPoints) return
+    if (o.isInstancedMesh) {
+      const m = new o.matrixWorld.constructor(), v = new o.position.constructor()
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m); v.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld)
+        pts.push([`${label(o)}#${i}`, v.x, v.y, v.z])
+      }
+    } else { const e = o.matrixWorld.elements; pts.push([label(o), e[12], e[13], e[14]]) }
+  })
+  const c = window.__camera?.position
+  return { pts, camera: c ? [c.x, c.y, c.z] : null }
+})
+
+// Fast, erratic pointer input over the canvas, then check nothing flew off or became NaN.
+async function pointerStress(page) {
+  const box = await page.evaluate(() => {
+    const c = document.querySelector('canvas'); if (!c) return null
+    const b = c.getBoundingClientRect()
+    const x0 = Math.max(b.left, 0), y0 = Math.max(b.top, 0)
+    const w = Math.min(b.right, innerWidth) - x0, h = Math.min(b.bottom, innerHeight) - y0
+    // drag start must hit the canvas itself, not a DOM control (a click there could navigate)
+    let start = null
+    for (let i = 0; i < 40 && !start; i++) {
+      const x = x0 + w * (0.2 + 0.6 * Math.random()), y = y0 + h * (0.2 + 0.6 * Math.random())
+      if (document.elementFromPoint(x, y) === c) start = [x, y]
+    }
+    return { x0, y0, w, h, start }
+  })
+  if (!box) return { skipped: 'no canvas' }
+  const urlBefore = page.url()
+  const before = await snapshotScene(page)
+  const rand = () => [box.x0 + 2 + Math.random() * (box.w - 4), box.y0 + 2 + Math.random() * (box.h - 4)]
+
+  // single-event jumps across the whole canvas, a few per frame: huge per-frame deltas
+  for (let i = 0; i < 300; i++) {
+    const [x, y] = i % 2 ? rand() : [box.x0 + (i % 4 < 2 ? 2 : box.w - 2), box.y0 + Math.random() * box.h]
+    await page.mouse.move(x, y)
+    if (i % 3 === 0) await wait(16)
+  }
+  // fast drag (camera controls, draggable objects)
+  if (box.start) {
+    await page.mouse.move(...box.start); await page.mouse.down()
+    for (let i = 0; i < 60; i++) { await page.mouse.move(...rand()); if (i % 2) await wait(16) }
+    await page.mouse.up()
+  }
+  // leave the window abruptly, then let everything settle
+  await page.mouse.move(0, 0); await wait(2000)
+
+  const out = { moves: 360, navigated: page.url() !== urlBefore }
+  if (!before) return { ...out, note: 'window.__scene not exposed: only errors and the screenshot were checked' }
+  const after = await snapshotScene(page)
+  const finite = p => p.slice(1).every(Number.isFinite)
+  // allowed area = bounding box of all object positions before the test, padded by half its largest side
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+  for (const p of before.pts) if (finite(p)) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k + 1]); hi[k] = Math.max(hi[k], p[k + 1]) }
+  if (lo[0] === Infinity) return { ...out, note: 'no finite object positions before the test' }
+  const pad = Math.max(1, ...hi.map((h, k) => (h - lo[k]) / 2))
+  const nonFinite = after.pts.filter(p => !finite(p)).map(p => p[0])
+  const escaped = after.pts.filter(p => finite(p) && p.slice(1).some((v, k) => v < lo[k] - pad || v > hi[k] + pad)).map(p => p[0])
+  return {
+    ...out, objects: after.pts.length, nonFinite: nonFinite.length, escaped: escaped.length,
+    cameraFinite: after.camera ? after.camera.every(Number.isFinite) : null,
+    examples: [...nonFinite, ...escaped].slice(0, 10),
+  }
+}
+
 async function capture(name, ctxOpts) {
   const ctx = await browser.newContext(ctxOpts)
   const page = await ctx.newPage()
@@ -94,6 +166,8 @@ async function capture(name, ctxOpts) {
   }
 
   if (name === 'desktop') {
+    r.pointerStress = await pointerStress(page)
+    await shot('pointer-stress')
     r.tabOrder = []
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
@@ -121,6 +195,9 @@ for (const [name, r] of Object.entries(report.viewports)) {
   if (r.fatal) { console.log(`${name}: FATAL ${r.fatal}`); continue }
   console.log(`${name}: ready=${r.readyMs ?? 'TIMEOUT'}ms webgl=${r.webgl} fps~${r.fpsIndicative} ` +
     `consoleErrors=${r.consoleErrors.length} pageErrors=${r.pageErrors.length} failedRequests=${r.failedRequests.length} shots=${r.screenshots.length}`)
+  const ps = r.pointerStress
+  if (ps) console.log(`  pointer stress: ${ps.skipped ?? ps.note ?? `objects=${ps.objects} escaped=${ps.escaped} NaN=${ps.nonFinite} cameraFinite=${ps.cameraFinite}` +
+    (ps.examples.length ? ` e.g. ${ps.examples.join(', ')}` : '')}${ps.navigated ? ' NAVIGATED AWAY (input hit a link)' : ''}`)
 }
 const soft = Object.values(report.viewports).some(r => /swiftshader|llvmpipe/i.test(r.webgl ?? ''))
 console.log(`report: ${path.join(outDir, 'report.json')}  (FPS indicative only${soft ? '; SOFTWARE renderer, FPS meaningless' : '; dev-machine GPU'})`)

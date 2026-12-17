@@ -126,7 +126,7 @@ All planning docs are written into **your project** under `docs/immersive-3d/`.
 - Hotspots that open info panels, keyboard navigation, Escape to close, visible focus.
 - All essential content as real DOM text, so the site works without WebGL and stays readable to search engines and screen readers.
 - Reduced-motion support and a no-WebGL fallback.
-- A production build with no TypeScript errors and no console errors in QA.
+- A production build with no TypeScript errors and no console errors in QA, and pointer-reactive motion that survives fast, erratic cursor input.
 - A delivery report listing placeholders that need real content, procedural assets that could be swapped for modelled GLBs, integrations not wired up (forms, CRM, analytics), and anything left unverified.
 
 ### Default stack
@@ -178,7 +178,14 @@ SCENE=0.2 bash scripts/extract-frames.sh phone-recording.mov frames 1280:720:100
 node scripts/qa-capture.mjs http://localhost:5173 qa-capture --stations --scroll
 ```
 
-`qa-capture.mjs` expects the site to set `window.__sceneReady = true` once the first frames render, and to mark controls with `data-station="<id>"` and `data-hotspot="<id>"`. Sites built by the skill do this.
+`qa-capture.mjs` expects the site to set `window.__sceneReady = true` once the first frames render, to expose `window.__scene` and `window.__camera`, and to mark controls with `data-station="<id>"` and `data-hotspot="<id>"`. Sites built by the skill do this.
+
+Screenshots can't catch motion bugs, so the script also runs a **pointer stress test** on desktop. It sends fast, erratic mouse moves and a fast drag at the canvas, then reports any object that flew out of the scene or ended up at `NaN`:
+
+```
+  pointer stress: objects=23 escaped=19 NaN=0 cameraFinite=true e.g. football-0, football-3, ...   ← uncapped force
+  pointer stress: objects=23 escaped=0 NaN=0 cameraFinite=true                                      ← capped + smoothed
+```
 
 ---
 

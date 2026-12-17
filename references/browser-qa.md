@@ -16,7 +16,9 @@ node <skill-dir>/scripts/qa-capture.mjs http://localhost:5173 docs/immersive-3d/
 # add --headed for a real-GPU window (better rendering and FPS reality on macOS)
 ```
 
-The script relies on the QA contract: `window.__sceneReady = true`, `[data-station]` chips and `[data-hotspot]` buttons (threejs-architecture.md §9). It writes PNGs per viewport (desktop 1440×900, tablet 834×1112, mobile 390×844) and `report.json` (errors, failed requests, WebGL status, ready time, indicative FPS, keyboard tab order, reduced-motion capture). **Read every PNG with the Read tool.** Looking is the point.
+The script relies on the QA contract: `window.__sceneReady = true`, `window.__scene` / `window.__camera`, `[data-station]` chips and `[data-hotspot]` buttons (threejs-architecture.md §9). It writes PNGs per viewport (desktop 1440×900, tablet 834×1112, mobile 390×844) and `report.json` (errors, failed requests, WebGL status, ready time, indicative FPS, pointer stress result, keyboard tab order, reduced-motion capture).
+
+**Pointer stress test (desktop, always runs):** screenshots can't show motion bugs, so the script sends about 360 fast, erratic pointer events at the canvas: single-event jumps from edge to edge, a fast drag, then an abrupt exit. It waits 2 s for things to settle, then compares every mesh and instance position with its position before the test. `escaped` counts objects that ended up outside the scene's original bounds (padded by half the scene's size), `NaN` counts non-finite positions, and `cameraFinite` checks the camera. Anything above zero is a bug: fix it with the caps in animation-engineering.md §4b, not by loosening the test. If an object is meant to leave the scene, say so in the QA report. **Read every PNG with the Read tool.** Looking is the point.
 
 Copy the best clean station captures to `public/posters/<id>.webp` for the no-WebGL fallback (convert with `ffmpeg -i in.png -q:v 80 out.webp` or `sips`).
 
@@ -26,7 +28,7 @@ Copy the best clean station captures to `public/posters/<id>.webp` for the no-We
 **Art direction:** consistent scale (check against people); bevels visible; materials from the shared set only; one accent colour; nature flat-shaded; no z-fighting, no floating objects, nothing intersecting the ground.
 **Lighting:** soft shadows present and grounding objects; no shadow acne or peter-panning; no blown-out whites or grey-washed whites (tone mapping); AO in contact areas (high tier).
 **UI:** text readable on panels; panel copy fits without overflow; active chip correct; hotspots on meaningful objects, 2–4 per view, not overlapping; focus ring visible in the keyboard capture.
-**Motion (needs a headed run or a short screen recording):** flights smooth, no jumps or near-plane clipping through buildings; ambient movers at believable speeds, facing travel direction; nothing jitters.
+**Motion (needs a headed run or a short screen recording):** flights smooth, no jumps or near-plane clipping through buildings; ambient movers at believable speeds, facing travel direction; nothing jitters. Look at the `pointer-stress` capture: the scene should look the same as before the test, with nothing scattered or missing.
 
 ### "Looks like a demo" red flags: any one means not done
 
@@ -44,7 +46,7 @@ Nav links and the mobile menu; every CTA destination; each station chip (click +
 
 ## 5. Technical checklist
 
-`tsc --noEmit` clean · production build passes (record chunk sizes) · `report.json` has zero console errors, page errors and failed requests (or each is explained) · no WebGL warnings (`GL_INVALID`, context lost) · navigate between stations 20× and confirm no growth in `renderer.info.memory.geometries/textures` (log it in dev) · budgets from performance-optimization.md.
+`tsc --noEmit` clean · production build passes (record chunk sizes) · `report.json` has zero console errors, page errors and failed requests (or each is explained) · pointer stress: `escaped=0 NaN=0 cameraFinite=true` and no navigation · no WebGL warnings (`GL_INVALID`, context lost) · navigate between stations 20× and confirm no growth in `renderer.info.memory.geometries/textures` (log it in dev) · budgets from performance-optimization.md.
 
 ## 6. Refinement priorities
 

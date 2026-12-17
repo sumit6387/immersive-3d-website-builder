@@ -78,6 +78,7 @@ Non-React project: vanilla Three.js + GSAP with the same architecture (stations 
 - [ ] Every station renders, is reachable by click, keyboard and (if story mode) scroll, and has DOM text content.
 - [ ] Hotspots open panels; Escape closes; focus is visible; reduced-motion works; no-WebGL fallback shows content.
 - [ ] Production build passes; TypeScript has no errors; no console errors, page errors or failed requests in the QA run.
+- [ ] Pointer stress test passes: no object escaped or became NaN under fast input (pointer-reactive motion follows animation-engineering.md §4b).
 - [ ] QA screenshots inspected at desktop 1440, tablet 834 and mobile 390, with no "demo-look" red flags left (see browser-qa.md).
 - [ ] Performance budget from performance-optimization.md met or deviations reported with numbers.
 - [ ] `docs/immersive-3d/01–06` written and current.

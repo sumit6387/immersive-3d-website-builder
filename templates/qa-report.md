@@ -32,6 +32,7 @@ Browser tool used: {{qa-capture.mjs headless / headed / MCP browser / NONE (no v
 | `tsc --noEmit` | |
 | Production build | |
 | Console errors / page errors / failed requests | |
+| Pointer stress (escaped / NaN / camera finite) | |
 | WebGL status per viewport | |
 | Memory after 20 station changes (geometries/textures) | |
 | Bundle sizes (initial / 3D chunk) | |

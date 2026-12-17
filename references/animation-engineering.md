@@ -69,6 +69,46 @@ gsap.ticker.add(tick); gsap.ticker.lagSmoothing(0)
 
 Do not use Lenis when the user prefers reduced motion. Never break native scrolling, anchors, keyboard scrolling or find-in-page.
 
+## 4b. Pointer-reactive motion (parallax, repel, follow, physics)
+
+Fast or erratic input is the most common motion bug, and screenshots never show it. A pointer that jumps 800 px between two frames, a tab that was in the background for 3 s (huge `dt`), or a trackpad fling will launch objects off-screen or turn positions into `NaN` unless every step is bounded. Rules:
+
+1. **Never feed raw pointer deltas into motion.** Smooth the pointer toward its target with frame-rate-independent damping, then derive motion from the smoothed value.
+2. **Clamp `dt`** (`Math.min(dt, 1/30)`) in every `useFrame` that integrates velocity or force.
+3. **Cap force and speed.** Clamp the impulse from the pointer, and clamp each object's velocity length.
+4. **Keep objects in bounds.** Clamp positions to the area they belong in, or spring them back home. Reset any object whose position is not finite.
+5. Physics engines (Rapier, cannon-es) need the same caps: limit the applied impulse, set linear damping, and use a fixed timestep.
+
+```tsx
+// scene/motion/usePointerSmoothed.ts: one smoothed pointer for the whole scene (NDC -1..1)
+const target = new THREE.Vector2(), smoothed = new THREE.Vector2()
+export function usePointerSmoothed(lambda = 8) {
+  useFrame(({ pointer }, dt) => {
+    target.set(THREE.MathUtils.clamp(pointer.x, -1, 1), THREE.MathUtils.clamp(pointer.y, -1, 1))
+    smoothed.x = THREE.MathUtils.damp(smoothed.x, target.x, lambda, Math.min(dt, 1 / 30))
+    smoothed.y = THREE.MathUtils.damp(smoothed.y, target.y, lambda, Math.min(dt, 1 / 30))
+  })
+  return smoothed
+}
+
+// a pointer-repelled body: capped force, capped speed, bounded, NaN-safe
+// body.current = { position, velocity, home } (Vector3s); force = new Vector3() at module level;
+// pointerWorld = the smoothed pointer raycast onto the ground plane
+const MAX_FORCE = 4, MAX_SPEED = 3, BOUNDS = 6
+useFrame((_, rawDt) => {
+  const dt = Math.min(rawDt, 1 / 30), b = body.current
+  force.copy(b.position).sub(pointerWorld).setY(0)
+  const d = Math.max(force.length(), 0.3)            // avoids division by ~0
+  force.setLength(Math.min(MAX_FORCE, 1.5 / (d * d)))
+  b.velocity.addScaledVector(force, dt).multiplyScalar(Math.exp(-2 * dt)).clampLength(0, MAX_SPEED)
+  b.position.addScaledVector(b.velocity, dt)
+  b.position.clampLength(0, BOUNDS)
+  if (!Number.isFinite(b.position.x + b.position.y + b.position.z)) { b.position.copy(b.home); b.velocity.set(0, 0, 0) }
+})
+```
+
+Pointer effects are off under reduced motion, and on touch devices unless the PRD asks for them. `qa-capture.mjs` runs a fast-pointer stress test (see browser-qa.md) that fails if any object leaves the scene or turns `NaN`.
+
 ## 5. DOM UI motion
 
 Use `motion` (`import { motion, AnimatePresence } from 'motion/react'`) for panel swaps keyed by station id, the hotspot drawer, the mobile sheet and the menu. Use GSAP for scroll-linked and timeline work. Don't animate the same property with both.

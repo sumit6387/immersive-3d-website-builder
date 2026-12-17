@@ -30,7 +30,7 @@ Existing project constraints respected: {{…}}
 Initial DOM → lazy 3D chunk → per-district Suspense → preload next station's assets. Poster fallbacks: `public/posters/*.webp`.
 
 ## 7. QA contract
-`window.__sceneReady`, `[data-station]`, `[data-hotspot]`: implemented in {{files}}.
+`window.__sceneReady`, `window.__scene`, `window.__camera`, `[data-station]`, `[data-hotspot]`: implemented in {{files}}.
 
 ## 8. Risks
 | Risk | Mitigation |

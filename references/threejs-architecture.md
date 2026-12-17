@@ -210,15 +210,17 @@ Use R3F pointer events on a group: `onPointerOver` (set hovered + `document.body
 ## 9. Ready signal (QA contract)
 
 ```tsx
-// scene/ReadySignal.tsx: fires after 2 rendered frames
+// scene/ReadySignal.tsx: fires after 2 rendered frames; exposes scene + camera for the pointer stress test
 export function ReadySignal() {
   const n = useRef(0), setReady = useWorld(s => s.setReady)
-  useFrame(() => { if (++n.current === 2) { setReady(); (window as any).__sceneReady = true } })
+  useFrame(({ scene, camera }) => {
+    if (++n.current === 2) { setReady(); Object.assign(window, { __sceneReady: true, __scene: scene, __camera: camera }) }
+  })
   return null
 }
 ```
 
-QA also relies on `data-station="<id>"` on nav chips and `data-hotspot="<id>"` on hotspot buttons.
+`window.__scene` / `window.__camera` let `qa-capture.mjs` check, after fast pointer input, that no object left the scene and that no position became `NaN`. Without them the stress test only checks errors and the screenshot. QA also relies on `data-station="<id>"` on nav chips and `data-hotspot="<id>"` on hotspot buttons.
 
 ## 10. Lifecycle and cleanup
 
